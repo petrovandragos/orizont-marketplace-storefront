@@ -114,8 +114,11 @@ const PdpActions = ({ product, onVariantChange }: PdpActionsProps) => {
 
   // ── Price ───────────────────────────────────────────────────────────────────
   const { cheapestPrice, variantPrice } = getProductPrice({ product, variantId: selectedVariant?.id })
-  const isPriceOnRequest = cheapestPrice === null
-  const displayPrice = variantPrice ?? cheapestPrice
+  // No selection yet: cheapest price. A selected variant uses only its own
+  // price — getPricesForVariant returns null when calculated_price is missing
+  // or calculated_amount is 0, so that variant is "Preț la cerere".
+  const displayPrice = selectedVariant ? variantPrice : cheapestPrice
+  const isPriceOnRequest = selectedVariant ? variantPrice === null : cheapestPrice === null
   const amount = displayPrice?.calculated_price_number ?? null
   const compareAt = displayPrice?.original_price_number ?? null
   const isSale = compareAt != null && compareAt > 0 && compareAt > (amount ?? 0)
@@ -132,7 +135,7 @@ const PdpActions = ({ product, onVariantChange }: PdpActionsProps) => {
 
   // ── Add to cart ─────────────────────────────────────────────────────────────
   const handleAdd = () => {
-    if (!selectedVariant?.id || isOutOfStock || isPending) return
+    if (!selectedVariant?.id || isOutOfStock || isPending || isPriceOnRequest) return
     startTransition(async () => {
       await addToCart({ variantId: selectedVariant.id, quantity, countryCode })
       const cart = await retrieveCart()
@@ -151,7 +154,7 @@ const PdpActions = ({ product, onVariantChange }: PdpActionsProps) => {
   }
 
   const hasMultipleVariants = (product.variants?.length ?? 0) > 1
-  const canAdd = !!selectedVariant && !isOutOfStock && !isPending
+  const canAdd = !!selectedVariant && !isOutOfStock && !isPending && !isPriceOnRequest
 
   // ── Packaging info ──────────────────────────────────────────────────────────
   const packaging = product.metadata?.packaging as string | undefined
