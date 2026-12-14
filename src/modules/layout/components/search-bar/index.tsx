@@ -239,7 +239,7 @@ const SearchBar = () => {
                               {categoryName}
                             </p>
                           )}
-                          <p className="text-sm font-medium text-[#1D1D1F] truncate">
+                          <p className="text-sm font-medium text-[#1D1D1F] leading-snug break-words">
                             {product.title}
                           </p>
                           {priceDisplay && (

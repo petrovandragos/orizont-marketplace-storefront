@@ -58,7 +58,7 @@ function CartMiniSummary({
               )}
             </div>
             <div className="flex-1 min-w-0">
-              <p className="text-xs font-medium text-[#1D1D1F] truncate">{item.product_title}</p>
+              <p className="text-xs font-medium text-[#1D1D1F] leading-snug break-words">{item.product_title}</p>
               <p className="text-xs text-gray-400">x{item.quantity}</p>
             </div>
             <span className="text-xs font-semibold text-[#1D1D1F] flex-shrink-0">

@@ -133,7 +133,7 @@ export default function AddToCartDrawer() {
                 )}
               </div>
               <div className="flex-1 min-w-0 flex flex-col gap-y-1">
-                <p className="text-sm font-semibold text-[#1D1D1F] leading-snug line-clamp-2">
+                <p className="text-sm font-semibold text-[#1D1D1F] leading-snug break-words">
                   {item.title}
                 </p>
                 <p className="text-xs text-gray-400">Cantitate: {item.quantity}</p>
@@ -208,7 +208,7 @@ export default function AddToCartDrawer() {
 
                         {/* Info */}
                         <div className="flex-1 min-w-0">
-                          <p className="text-sm font-medium text-[#1D1D1F] line-clamp-2 leading-snug group-hover:text-[#F27A1A] transition-colors">
+                          <p className="text-sm font-medium text-[#1D1D1F] leading-snug break-words group-hover:text-[#F27A1A] transition-colors">
                             {product.title}
                           </p>
                           {price != null && (

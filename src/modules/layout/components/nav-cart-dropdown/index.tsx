@@ -128,7 +128,7 @@ export default function NavCartDropdown({ cart, itemCount }: Props) {
                     </div>
                     {/* Info */}
                     <div className="flex-1 min-w-0">
-                      <p className="text-xs font-semibold text-[#1D1D1F] truncate">{item.product_title}</p>
+                      <p className="text-xs font-semibold text-[#1D1D1F] leading-snug break-words">{item.product_title}</p>
                       <p className="text-xs text-gray-400">x{item.quantity}</p>
                     </div>
                     {/* Price */}

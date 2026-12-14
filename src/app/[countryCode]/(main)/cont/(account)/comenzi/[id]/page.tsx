@@ -197,7 +197,7 @@ export default async function OrderDetailPage({ params }: Props) {
                 />
               )}
               <div className="flex-1 min-w-0">
-                <p className="text-sm font-semibold text-[#1D1D1F] truncate">{item.title}</p>
+                <p className="text-sm font-semibold text-[#1D1D1F] leading-snug break-words">{item.title}</p>
                 {item.variant_title && (
                   <p className="text-xs text-gray-400 mt-0.5">{item.variant_title}</p>
                 )}

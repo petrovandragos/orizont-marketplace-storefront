@@ -90,7 +90,7 @@ const CartItemRow = ({ item }: CartItemRowProps) => {
         <div className="flex items-start justify-between gap-x-2">
           <div className="min-w-0">
             <LocalizedClientLink href={`/products/${item.product_handle}`}>
-              <h3 className="text-sm font-semibold text-[#1D1D1F] hover:text-[#F27A1A] transition-colors line-clamp-2 leading-snug">
+              <h3 className="text-sm font-semibold text-[#1D1D1F] hover:text-[#F27A1A] transition-colors leading-snug break-words">
                 {item.product_title}
               </h3>
             </LocalizedClientLink>

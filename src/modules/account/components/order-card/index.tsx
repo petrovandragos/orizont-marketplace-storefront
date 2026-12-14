@@ -78,7 +78,7 @@ const OrderCard = ({ order }: OrderCardProps) => {
               </div>
               <div className="flex flex-col gap-y-0.5">
                 <span
-                  className="text-xs font-bold text-gray-900 truncate tracking-tight"
+                  className="text-xs font-bold text-gray-900 leading-snug break-words tracking-tight"
                   data-testid="item-title"
                 >
                   {i.title}

@@ -82,7 +82,7 @@ export default function QuoteListItems({ list }: { list: QuoteList }) {
             </LocalizedClientLink>
             <div className="min-w-0 flex-1">
               <LocalizedClientLink href={`/products/${p.handle}`}
-                className="block text-[15px] font-medium text-[#1D1D1F] leading-snug line-clamp-2 hover:text-[#B9520A]">
+                className="block text-[15px] font-medium text-[#1D1D1F] leading-snug break-words hover:text-[#B9520A]">
                 {p.title}
               </LocalizedClientLink>
               <div className="mt-1.5">

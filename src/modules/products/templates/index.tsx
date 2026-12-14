@@ -49,11 +49,11 @@ const ProductTemplate = ({
             </li>
           )}
 
-          <li className="flex items-center gap-x-1.5">
+          <li className="flex items-center gap-x-1.5 min-w-0 max-w-full">
             <svg className="w-3.5 h-3.5 text-gray-300 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
             </svg>
-            <span className="font-medium text-[#1D1D1F] line-clamp-1" aria-current="page">
+            <span className="min-w-0 font-medium text-[#1D1D1F] break-words" aria-current="page">
               {product.title}
             </span>
           </li>
