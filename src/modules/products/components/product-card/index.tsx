@@ -12,9 +12,16 @@ import { getPricingUnit } from "@lib/util/format-price"
 type ProductCardProps = {
   product: HttpTypes.StoreProduct
   region: HttpTypes.StoreRegion
+  variantId?: string | null
+  matchedOptions?: string[]
 }
 
-const ProductCard = ({ product, region }: ProductCardProps) => {
+const ProductCard = ({
+  product,
+  region,
+  variantId = null,
+  matchedOptions = [],
+}: ProductCardProps) => {
   const { cheapestPrice } = getProductPrice({ product })
 
   // First variant drives stock + direct add-to-cart
@@ -35,13 +42,16 @@ const ProductCard = ({ product, region }: ProductCardProps) => {
   const isSale = compareAt != null && compareAt > 0 && compareAt > (amount ?? 0)
 
   const brand = (product.metadata?.brand as string | undefined) ?? null
+  const productHref = variantId
+    ? `/products/${product.handle}?v_id=${encodeURIComponent(variantId)}`
+    : `/products/${product.handle}`
 
   return (
     <article className="group flex flex-col h-full bg-[#F5F5F7] rounded-[22px] p-3 sm:p-4 md:p-5">
 
       {/* ── Image ── */}
       <LocalizedClientLink
-        href={`/products/${product.handle}`}
+        href={productHref}
         className="relative block aspect-square bg-white rounded-[14px] overflow-hidden"
         tabIndex={-1}
         aria-hidden="true"
@@ -93,11 +103,17 @@ const ProductCard = ({ product, region }: ProductCardProps) => {
         )}
 
         {/* Name */}
-        <LocalizedClientLink href={`/products/${product.handle}`}>
+        <LocalizedClientLink href={productHref}>
           <h3 className="text-[15px] sm:text-base font-semibold tracking-[-0.01em] text-[#1D1D1F] leading-snug line-clamp-2 min-h-[2.6em]">
             {product.title}
           </h3>
         </LocalizedClientLink>
+
+        {matchedOptions.length > 0 && (
+          <p className="text-[13px] text-[#6E6E73] truncate">
+            {matchedOptions.join(" · ")}
+          </p>
+        )}
 
         {/* Stock */}
         <StockBadge quantity={quantity} />

@@ -1,7 +1,7 @@
 "use client"
 
-import { useEffect, useMemo, useState, useTransition } from "react"
-import { useParams } from "next/navigation"
+import { Suspense, useEffect, useMemo, useState, useTransition } from "react"
+import { useParams, useSearchParams } from "next/navigation"
 import { isEqual } from "lodash"
 import { HttpTypes } from "@medusajs/types"
 
@@ -28,6 +28,17 @@ type PdpActionsProps = {
   onVariantChange?: (variant: HttpTypes.StoreProductVariant | undefined) => void
 }
 
+function UrlVariantSync({ onId }: { onId: (id: string | null) => void }) {
+  const searchParams = useSearchParams()
+  const id = searchParams.get("v_id")
+
+  useEffect(() => {
+    onId(id)
+  }, [id, onId])
+
+  return null
+}
+
 const PdpActions = ({ product, onVariantChange }: PdpActionsProps) => {
   const { countryCode } = useParams() as { countryCode: string }
   const [isPending, startTransition] = useTransition()
@@ -37,6 +48,7 @@ const PdpActions = ({ product, onVariantChange }: PdpActionsProps) => {
   // ── Variant selection ───────────────────────────────────────────────────────
   const [options, setOptions] = useState<Record<string, string>>({})
   const [optionNotice, setOptionNotice] = useState<string | null>(null)
+  const [urlVariantId, setUrlVariantId] = useState<string | null>(null)
 
   const optionIds = useMemo(
     () => (product.options ?? []).map((option) => option.id),
@@ -53,12 +65,27 @@ const PdpActions = ({ product, onVariantChange }: PdpActionsProps) => {
   // Sparse matrices only matter once two options can combine.
   const combinationAware = optionIds.length > 1
 
-  // Pre-select if single variant
+  // One variant is selected on its own. A search link (?v_id=) selects that
+  // variant. Anything else starts with no option chosen.
   useEffect(() => {
     if (product.variants?.length === 1) {
       setOptions(variantOptionMap(product.variants[0].options))
+      return
     }
-  }, [product.variants])
+
+    if (urlVariantId) {
+      const fromSearch = product.variants?.find((variant) => variant.id === urlVariantId)
+      if (fromSearch) {
+        setOptions(variantOptionMap(fromSearch.options))
+        return
+      }
+    }
+
+    setOptions({})
+    // Variants stay on the product object. Keying only on the product and the
+    // search link avoids wiping a selection the shopper just made.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [product.id, urlVariantId])
 
   useEffect(() => {
     setOptionNotice(null)
@@ -161,6 +188,9 @@ const PdpActions = ({ product, onVariantChange }: PdpActionsProps) => {
 
   return (
     <div className="flex flex-col gap-y-5">
+      <Suspense fallback={null}>
+        <UrlVariantSync onId={setUrlVariantId} />
+      </Suspense>
 
       {/* ── Variant options ── */}
       {hasMultipleVariants && product.options && product.options.length > 0 && (

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
-import { sdk } from "@lib/config"
-import { getAuthHeaders } from "@lib/data/cookies"
-import { getRegion } from "@lib/data/regions"
+import { searchCatalog } from "@lib/data/search"
+import { getProductPrice } from "@lib/util/get-product-price"
+import { getPricingUnit } from "@lib/util/format-price"
 
 export async function GET(request: NextRequest) {
   const { searchParams } = request.nextUrl
@@ -9,36 +9,41 @@ export async function GET(request: NextRequest) {
   const countryCode = searchParams.get("countryCode") ?? "ro"
 
   if (q.length < 2) {
-    return NextResponse.json({ products: [] })
+    return NextResponse.json({ hits: [] })
   }
-
-  const region = await getRegion(countryCode)
-
-  if (!region) {
-    return NextResponse.json({ products: [] })
-  }
-
-  const headers = await getAuthHeaders()
 
   try {
-    const { products } = await sdk.client.fetch<{ products: any[] }>(
-      "/store/products",
-      {
-        method: "GET",
-        query: {
-          q,
-          limit: 5,
-          region_id: region.id,
-          fields:
-            "*variants.calculated_price,+metadata,*categories",
-        },
-        headers,
-        cache: "no-store",
-      }
-    )
+    const result = await searchCatalog({
+      q,
+      limit: 5,
+      offset: 0,
+      countryCode,
+      scope: "suggest",
+    })
 
-    return NextResponse.json({ products })
+    const productsById = new Map(result.products.map((product) => [product.id, product]))
+
+    const hits = result.hits.map((hit) => {
+      const product = productsById.get(hit.id)
+      let priceAmount: number | null = null
+      if (product) {
+        try {
+          priceAmount = getProductPrice({ product }).cheapestPrice?.calculated_price_number ?? null
+        } catch {
+          priceAmount = null
+        }
+      }
+
+      return {
+        ...hit,
+        price_amount: priceAmount,
+        price_unit: product ? getPricingUnit(product.metadata) : null,
+        category_name: product?.categories?.[0]?.name ?? null,
+      }
+    })
+
+    return NextResponse.json({ hits })
   } catch {
-    return NextResponse.json({ products: [] })
+    return NextResponse.json({ hits: [] })
   }
 }
