@@ -8,10 +8,21 @@ import ProductCard from "@modules/products/components/product-card"
 export default async function ProductPreview({
   product,
   region,
+  variantId = null,
+  matchedOptions = [],
 }: {
   product: HttpTypes.StoreProduct
   isFeatured?: boolean
   region: HttpTypes.StoreRegion
+  variantId?: string | null
+  matchedOptions?: string[]
 }) {
-  return <ProductCard product={product} region={region} />
+  return (
+    <ProductCard
+      product={product}
+      region={region}
+      variantId={variantId}
+      matchedOptions={matchedOptions}
+    />
+  )
 }

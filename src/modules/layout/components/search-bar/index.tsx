@@ -3,19 +3,16 @@
 import { useRouter, useParams } from "next/navigation"
 import { useState, useRef, useEffect, type FormEvent } from "react"
 
-type AutocompleteProduct = {
+type SearchHit = {
   id: string
   title: string
   handle: string
   thumbnail: string | null
-  variants?: Array<{
-    calculated_price?: {
-      calculated_amount: number
-      currency_code: string
-    }
-  }>
-  categories?: Array<{ name: string }>
-  metadata?: Record<string, unknown>
+  variant_id: string | null
+  matched_options: string[]
+  price_amount: number | null
+  price_unit: string | null
+  category_name: string | null
 }
 
 function formatPrice(amount: number, unit: string): string {
@@ -28,7 +25,7 @@ function formatPrice(amount: number, unit: string): string {
 
 const SearchBar = () => {
   const [query, setQuery] = useState("")
-  const [results, setResults] = useState<AutocompleteProduct[]>([])
+  const [results, setResults] = useState<SearchHit[]>([])
   const [isOpen, setIsOpen] = useState(false)
   const [isLoading, setIsLoading] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
@@ -59,7 +56,7 @@ const SearchBar = () => {
           { signal: abortRef.current.signal }
         )
         const data = await res.json()
-        setResults(data.products ?? [])
+        setResults(data.hits ?? [])
         setIsOpen(true)
       } catch (err: any) {
         if (err?.name !== "AbortError") {
@@ -179,29 +176,20 @@ const SearchBar = () => {
             <>
               <ul className="divide-y divide-gray-50">
                 {results.map((product) => {
-                  const cheapestVariant = product.variants
-                    ?.filter((v) => v.calculated_price?.calculated_amount != null)
-                    .sort(
-                      (a, b) =>
-                        (a.calculated_price?.calculated_amount ?? 0) -
-                        (b.calculated_price?.calculated_amount ?? 0)
-                    )[0]
-
-                  const price = cheapestVariant?.calculated_price
-                  const unit =
-                    (product.metadata?.pricing_unit as string) || "bucată"
                   const priceDisplay =
-                    price?.calculated_amount != null
-                      ? formatPrice(price.calculated_amount, unit)
+                    product.price_amount != null
+                      ? formatPrice(product.price_amount, product.price_unit || "bucată")
                       : null
 
-                  const categoryName =
-                    product.categories?.[0]?.name ?? null
+                  const categoryName = product.category_name
+                  const href = product.variant_id
+                    ? `/products/${product.handle}?v_id=${encodeURIComponent(product.variant_id)}`
+                    : `/products/${product.handle}`
 
                   return (
                     <li key={product.id}>
                       <a
-                        href={`/products/${product.handle}`}
+                        href={href}
                         className="flex items-center gap-x-3 px-4 py-3 hover:bg-gray-50 transition-colors"
                         onClick={() => setIsOpen(false)}
                       >
@@ -242,6 +230,11 @@ const SearchBar = () => {
                           <p className="text-sm font-medium text-[#1D1D1F] leading-snug break-words">
                             {product.title}
                           </p>
+                          {(product.matched_options ?? []).length > 0 && (
+                            <p className="text-xs text-[#6E6E73] truncate">
+                              {product.matched_options.join(" · ")}
+                            </p>
+                          )}
                           {priceDisplay && (
                             <p className="text-xs font-semibold text-[#F27A1A] mt-0.5">
                               {priceDisplay}
