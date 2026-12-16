@@ -6,7 +6,7 @@ import {
   parseColorKeys,
   variantForSelectedColors,
 } from "@lib/data/product-colors"
-import { listProducts } from "@lib/data/products"
+import { listAllProducts } from "@lib/data/products"
 import { getRegion } from "@lib/data/regions"
 import { getProductPrice } from "@lib/util/get-product-price"
 import { sortProducts } from "@lib/util/sort-products"
@@ -108,7 +108,9 @@ const StoreCatalog = async ({
     : []
 
   // ── Parallel fetches ────────────────────────────────────────────────────────
-  const [allCategories, region, colorEntries, { response: { products: allProducts } }] =
+  // The whole catalog. A 200-product cap hid every shade that was not on
+  // those products, so colors=gri matched nothing on /store.
+  const [allCategories, region, colorEntries, allProducts] =
     await Promise.all([
       listCategories({
         fields: "id,name,handle,parent_category_id",
@@ -119,19 +121,14 @@ const StoreCatalog = async ({
 
       listProductColors(),
 
-      listProducts({
-        pageParam: 1,
+      listAllProducts({
+        countryCode,
         queryParams: {
-          limit: 200,
           ...(selectedIds.length > 0 && { category_id: selectedIds }),
           fields:
             "*variants.calculated_price,+variants.inventory_quantity,+variants.manage_inventory,+variants.allow_backorder,+metadata",
         },
-        countryCode,
-      }).catch(() => ({
-        response: { products: [] as HttpTypes.StoreProduct[], count: 0 },
-        nextPage: null,
-      })),
+      }).catch(() => [] as HttpTypes.StoreProduct[]),
     ])
 
   if (!region) notFound()
