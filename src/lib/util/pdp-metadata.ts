@@ -16,7 +16,12 @@ export function expandMetadataLines(raw: string): string {
 }
 
 function linesOf(raw: string): string[] {
-  return expandMetadataLines(raw).split(/\r\n|\n|\r/)
+  const expanded = expandMetadataLines(raw)
+  if (/[\r\n]/.test(expanded)) return expanded.split(/\r\n|\n|\r/)
+  // The admin metadata field is a single-line input, so a pasted list can
+  // arrive as one line joined by semicolons.
+  if (expanded.includes(";")) return expanded.split(";")
+  return [expanded]
 }
 
 function splitSpecLine(line: string): SpecRow {
@@ -71,15 +76,19 @@ export function parseLinkuri(raw: unknown): GuideLink[] {
   for (const line of linesOf(raw)) {
     const trimmed = line.trim()
     if (!trimmed) continue
-    const match = trimmed.match(/https?:\/\/\S+/i)
-    if (!match || match.index == null) continue
-    const url = httpUrl(match[0])
-    if (!url) continue
-    const name = trimmed
-      .slice(0, match.index)
-      .replace(/[:\s]+$/g, "")
-      .trim()
-    links.push({ name: name || "Document", url })
+    const pattern = /https?:\/\/\S+/gi
+    let from = 0
+    let match: RegExpExecArray | null
+    while ((match = pattern.exec(trimmed))) {
+      const url = httpUrl(match[0])
+      if (!url) continue
+      const name = trimmed
+        .slice(from, match.index)
+        .replace(/[:;\s]+$/g, "")
+        .trim()
+      links.push({ name: name || "Document", url })
+      from = match.index + match[0].length
+    }
   }
   return links
 }

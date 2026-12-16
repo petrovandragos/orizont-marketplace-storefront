@@ -36,9 +36,36 @@ assert.deepEqual(
   [{ label: "Lățime", value: "1250 mm" }]
 )
 
+assert.deepEqual(
+  parseSpecificatii("Grosime: 0,5 mm; Culoare: Gri; Fără separator"),
+  [
+    { label: "Grosime", value: "0,5 mm" },
+    { label: "Culoare", value: "Gri" },
+    { label: null, value: "Fără separator" },
+  ]
+)
+
+assert.deepEqual(parseSpecificatii("Grosime: 0,5 mm; Culoare: Gri\nExtra: da"), [
+  { label: "Grosime", value: "0,5 mm; Culoare: Gri" },
+  { label: "Extra", value: "da" },
+])
+
 assert.deepEqual(parseLinkuri("Fișă: https://cdn.example/fisa.pdf\nhttps://cdn.example/doar.pdf\nftp://nu.se.ia\nGresit: javascript:alert(1)"), [
   { name: "Fișă", url: "https://cdn.example/fisa.pdf" },
   { name: "Document", url: "https://cdn.example/doar.pdf" },
+])
+
+assert.deepEqual(
+  parseLinkuri("Fișă tehnică: https://cdn.example/fisa.pdf; Ghid: https://cdn.example/ghid.pdf"),
+  [
+    { name: "Fișă tehnică", url: "https://cdn.example/fisa.pdf" },
+    { name: "Ghid", url: "https://cdn.example/ghid.pdf" },
+  ]
+)
+
+assert.deepEqual(parseLinkuri("https://cdn.example/a.pdf https://cdn.example/b.pdf"), [
+  { name: "Document", url: "https://cdn.example/a.pdf" },
+  { name: "Document", url: "https://cdn.example/b.pdf" },
 ])
 
 const rows = mergeSpecRows(
