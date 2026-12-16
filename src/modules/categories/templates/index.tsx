@@ -8,6 +8,12 @@ import { CALCULATOR_ART } from "@modules/calculators/components/icons"
 import ProductCard from "@modules/products/components/product-card"
 import FilterSidebar from "@modules/categories/components/filter-sidebar"
 import SortAndCountBar from "@modules/categories/components/sort-and-count-bar"
+import {
+  colorFacetsForProducts,
+  listProductColors,
+  parseColorKeys,
+  variantForSelectedColors,
+} from "@lib/data/product-colors"
 import { listAllProducts } from "@lib/data/products"
 import { getRegion } from "@lib/data/regions"
 import { sortProducts } from "@lib/util/sort-products"
@@ -45,6 +51,7 @@ type CategoryTemplateProps = {
   minPrice?: string
   maxPrice?: string
   brands?: string
+  colors?: string
   inStock?: string
 }
 
@@ -172,9 +179,10 @@ async function CategoryCatalog({
   minPrice,
   maxPrice,
   brands,
+  colors,
   inStock,
 }: CategoryTemplateProps) {
-  const [allProducts, region] = await Promise.all([
+  const [allProducts, region, colorEntries] = await Promise.all([
     listAllProducts({
       countryCode,
       queryParams: {
@@ -184,6 +192,7 @@ async function CategoryCatalog({
       },
     }).catch(() => [] as HttpTypes.StoreProduct[]),
     getRegion(countryCode),
+    listProductColors(),
   ])
 
   if (!region) notFound()
@@ -211,7 +220,14 @@ async function CategoryCatalog({
   const minPriceNum = minPrice ? parseFloat(minPrice) : null
   const maxPriceNum = maxPrice ? parseFloat(maxPrice) : null
   const activeBrands = brands ? brands.split(",").filter(Boolean) : []
+  const activeColors = parseColorKeys(colors)
   const inStockOnly = inStock === "1"
+  const colorsByProduct = new Map<string, typeof colorEntries>()
+  for (const entry of colorEntries) {
+    const list = colorsByProduct.get(entry.product_id) ?? []
+    list.push(entry)
+    colorsByProduct.set(entry.product_id, list)
+  }
 
   const filtered = afterPriceSort.filter((product) => {
     // Price filter
@@ -224,6 +240,11 @@ async function CategoryCatalog({
     if (activeBrands.length > 0) {
       const brand = product.metadata?.brand as string | undefined
       if (!brand || !activeBrands.includes(brand)) return false
+    }
+
+    if (activeColors.length > 0) {
+      const productColors = colorsByProduct.get(product.id) ?? []
+      if (!productColors.some((entry) => activeColors.includes(entry.key))) return false
     }
 
     // In-stock filter
@@ -253,8 +274,31 @@ async function CategoryCatalog({
   }
   const availableBrands = Object.keys(brandCounts).sort()
 
+  const productsForColorFacets = afterPriceSort.filter((product) => {
+    const price =
+      getProductPrice({ product }).cheapestPrice?.calculated_price_number ?? null
+    if (minPriceNum !== null && (price === null || price < minPriceNum)) return false
+    if (maxPriceNum !== null && (price === null || price > maxPriceNum)) return false
+    if (activeBrands.length > 0) {
+      const brand = product.metadata?.brand as string | undefined
+      if (!brand || !activeBrands.includes(brand)) return false
+    }
+    if (inStockOnly) {
+      const firstVariant = product.variants?.[0] as
+        | (HttpTypes.StoreProductVariant & { inventory_quantity?: number })
+        | undefined
+      if (getVariantQuantity(firstVariant) === 0) return false
+    }
+    return true
+  })
+  const colorFacets = colorFacetsForProducts(
+    colorEntries,
+    productsForColorFacets.map((product) => product.id),
+    activeColors
+  )
+
   const hasActiveFilters =
-    !!minPrice || !!maxPrice || !!brands || inStock === "1"
+    !!minPrice || !!maxPrice || !!brands || activeColors.length > 0 || inStock === "1"
 
   return (
       <div className="flex gap-x-8 xl:gap-x-10 items-start">
@@ -265,6 +309,7 @@ async function CategoryCatalog({
             <FilterSidebar
               availableBrands={availableBrands}
               brandCounts={brandCounts}
+              colorFacets={colorFacets}
             />
           </div>
         </aside>
@@ -277,7 +322,7 @@ async function CategoryCatalog({
             <SortAndCountBar
               count={totalCount}
               currentSort={sortBy ?? "created_at"}
-              filterProps={{ availableBrands, brandCounts }}
+              filterProps={{ availableBrands, brandCounts, colorFacets }}
               hasActiveFilters={hasActiveFilters}
             />
           </div>
@@ -287,7 +332,14 @@ async function CategoryCatalog({
             <ul className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-2.5 sm:gap-4">
               {pageProducts.map((product) => (
                 <li key={product.id}>
-                  <ProductCard product={product} region={region} />
+                  <ProductCard
+                    product={product}
+                    region={region}
+                    variantId={variantForSelectedColors(
+                      colorsByProduct.get(product.id) ?? [],
+                      activeColors
+                    )}
+                  />
                 </li>
               ))}
             </ul>
@@ -311,6 +363,7 @@ async function CategoryCatalog({
               minPrice={minPrice}
               maxPrice={maxPrice}
               brands={brands}
+              colors={colors}
               inStock={inStock}
             />
           )}
@@ -328,6 +381,7 @@ function Pagination({
   minPrice,
   maxPrice,
   brands,
+  colors,
   inStock,
 }: {
   currentPage: number
@@ -336,6 +390,7 @@ function Pagination({
   minPrice?: string
   maxPrice?: string
   brands?: string
+  colors?: string
   inStock?: string
 }) {
   const buildHref = (p: number) => {
@@ -344,6 +399,7 @@ function Pagination({
     if (minPrice) params.set("minPrice", minPrice)
     if (maxPrice) params.set("maxPrice", maxPrice)
     if (brands) params.set("brands", brands)
+    if (colors) params.set("colors", colors)
     if (inStock) params.set("inStock", inStock)
     params.set("page", String(p))
     return `?${params.toString()}`
