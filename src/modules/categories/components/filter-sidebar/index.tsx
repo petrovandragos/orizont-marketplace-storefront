@@ -3,14 +3,22 @@
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { useCallback, useEffect, useState } from "react"
 
+export type ColorFacet = {
+  key: string
+  label: string
+  count: number
+}
+
 export type FilterSidebarPassedProps = {
   availableBrands: string[]
   brandCounts: Record<string, number>
+  colorFacets?: ColorFacet[]
 }
 
 const FilterSidebar = ({
   availableBrands,
   brandCounts,
+  colorFacets = [],
 }: FilterSidebarPassedProps) => {
   const router = useRouter()
   const pathname = usePathname()
@@ -18,6 +26,7 @@ const FilterSidebar = ({
 
   // Brand + in-stock are read live from URL (instant update)
   const activeBrands = searchParams.get("brands")?.split(",").filter(Boolean) ?? []
+  const activeColors = searchParams.get("colors")?.split(",").filter(Boolean) ?? []
   const inStockOnly = searchParams.get("inStock") === "1"
 
   // Price inputs use local state; applied only when "Aplică" is clicked
@@ -50,6 +59,13 @@ const FilterSidebar = ({
     push({ minPrice: null, maxPrice: null })
   }
 
+  const handleColorChange = (key: string, checked: boolean) => {
+    const next = checked
+      ? [...activeColors, key]
+      : activeColors.filter((color) => color !== key)
+    push({ colors: next.length > 0 ? next.join(",") : null })
+  }
+
   const handleBrandChange = (brand: string, checked: boolean) => {
     const next = checked
       ? [...activeBrands, brand]
@@ -64,12 +80,13 @@ const FilterSidebar = ({
     searchParams.has("minPrice") ||
     searchParams.has("maxPrice") ||
     searchParams.has("brands") ||
+    searchParams.has("colors") ||
     searchParams.has("inStock")
 
   const clearAll = () => {
     setMinPrice("")
     setMaxPrice("")
-    push({ minPrice: null, maxPrice: null, brands: null, inStock: null })
+    push({ minPrice: null, maxPrice: null, brands: null, colors: null, inStock: null })
   }
 
   return (
@@ -127,6 +144,35 @@ const FilterSidebar = ({
           )}
         </div>
       </div>
+
+      {/* ── Colors ── */}
+      {colorFacets.length > 0 && (
+        <div className="border-t border-black/[0.07] py-5">
+          <h3 className="text-sm font-semibold text-[#1D1D1F] mb-3">Culoare</h3>
+          <ul className="flex flex-col gap-y-2.5 max-h-56 overflow-y-auto pr-1">
+            {colorFacets.map((color) => (
+              <li key={color.key}>
+                <label className="flex items-center justify-between gap-x-2 cursor-pointer group">
+                  <span className="flex items-center gap-x-2.5 min-w-0">
+                    <input
+                      type="checkbox"
+                      checked={activeColors.includes(color.key)}
+                      onChange={(e) => handleColorChange(color.key, e.target.checked)}
+                      className="w-4 h-4 flex-shrink-0 rounded border-gray-300 text-[#F27A1A] accent-[#F27A1A] cursor-pointer"
+                    />
+                    <span className="text-sm text-[#424245] group-hover:text-[#1D1D1F] transition-colors break-words">
+                      {color.label}
+                    </span>
+                  </span>
+                  <span className="text-xs text-gray-400 flex-shrink-0">
+                    ({color.count})
+                  </span>
+                </label>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       {/* ── Brands ── */}
       {availableBrands.length > 0 && (

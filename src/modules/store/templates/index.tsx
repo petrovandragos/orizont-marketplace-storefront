@@ -1,5 +1,11 @@
 import { Suspense } from "react"
 import { listCategories } from "@lib/data/categories"
+import {
+  colorFacetsForProducts,
+  listProductColors,
+  parseColorKeys,
+  variantForSelectedColors,
+} from "@lib/data/product-colors"
 import { listProducts } from "@lib/data/products"
 import { getRegion } from "@lib/data/regions"
 import { getProductPrice } from "@lib/util/get-product-price"
@@ -25,12 +31,14 @@ const StoreTemplate = ({
   countryCode,
   selectedCategories,
   brands,
+  colors,
 }: {
   sortBy?: SortOptions
   page?: string
   countryCode: string
   selectedCategories?: string
   brands?: string
+  colors?: string
 }) => {
   return (
     <div
@@ -55,6 +63,7 @@ const StoreTemplate = ({
           countryCode={countryCode}
           selectedCategories={selectedCategories}
           brands={brands}
+          colors={colors}
         />
       </Suspense>
     </div>
@@ -80,23 +89,26 @@ const StoreCatalog = async ({
   countryCode,
   selectedCategories,
   brands,
+  colors,
 }: {
   sortBy?: SortOptions
   page?: string
   countryCode: string
   selectedCategories?: string
   brands?: string
+  colors?: string
 }) => {
   const sort = resolveSort(sortBy)
   const currentPage = Math.max(1, page ? parseInt(page) : 1)
   const activeBrands = brands ? brands.split(",").filter(Boolean) : []
+  const activeColors = parseColorKeys(colors)
 
   const selectedIds = selectedCategories
     ? selectedCategories.split(",").filter(Boolean)
     : []
 
   // ── Parallel fetches ────────────────────────────────────────────────────────
-  const [allCategories, region, { response: { products: allProducts } }] =
+  const [allCategories, region, colorEntries, { response: { products: allProducts } }] =
     await Promise.all([
       listCategories({
         fields: "id,name,handle,parent_category_id",
@@ -104,6 +116,8 @@ const StoreCatalog = async ({
       }).catch(() => [] as HttpTypes.StoreProductCategory[]),
 
       getRegion(countryCode),
+
+      listProductColors(),
 
       listProducts({
         pageParam: 1,
@@ -145,13 +159,24 @@ const StoreCatalog = async ({
     : sorted
 
   // ── Filter by brand ─────────────────────────────────────────────────────────
-  const filtered =
-    activeBrands.length > 0
-      ? afterSort.filter((p) => {
-          const b = p.metadata?.brand as string | undefined
-          return b && activeBrands.includes(b)
-        })
-      : afterSort
+  const colorsByProduct = new Map<string, typeof colorEntries>()
+  for (const entry of colorEntries) {
+    const list = colorsByProduct.get(entry.product_id) ?? []
+    list.push(entry)
+    colorsByProduct.set(entry.product_id, list)
+  }
+
+  const filtered = afterSort.filter((product) => {
+    if (activeBrands.length > 0) {
+      const brand = product.metadata?.brand as string | undefined
+      if (!brand || !activeBrands.includes(brand)) return false
+    }
+    if (activeColors.length > 0) {
+      const productColors = colorsByProduct.get(product.id) ?? []
+      if (!productColors.some((entry) => activeColors.includes(entry.key))) return false
+    }
+    return true
+  })
 
   // ── Paginate ────────────────────────────────────────────────────────────────
   const totalCount = filtered.length
@@ -167,6 +192,16 @@ const StoreCatalog = async ({
     if (b) brandCounts[b] = (brandCounts[b] ?? 0) + 1
   }
   const availableBrands = Object.keys(brandCounts).sort()
+  const productsForColors = afterSort.filter((product) => {
+    if (activeBrands.length === 0) return true
+    const brand = product.metadata?.brand as string | undefined
+    return !!brand && activeBrands.includes(brand)
+  })
+  const colorFacets = colorFacetsForProducts(
+    colorEntries,
+    productsForColors.map((product) => product.id),
+    activeColors
+  )
 
   return (
       <div className="flex flex-col small:flex-row small:items-start gap-x-12 pt-4">
@@ -177,6 +212,7 @@ const StoreCatalog = async ({
             selectedCategoryIds={selectedIds}
             availableBrands={availableBrands}
             brandCounts={brandCounts}
+            colorFacets={colorFacets}
           />
         </aside>
 
@@ -189,7 +225,14 @@ const StoreCatalog = async ({
               >
                 {pageProducts.map((p) => (
                   <li key={p.id}>
-                    <ProductPreview product={p} region={region} />
+                    <ProductPreview
+                      product={p}
+                      region={region}
+                      variantId={variantForSelectedColors(
+                        colorsByProduct.get(p.id) ?? [],
+                        activeColors
+                      )}
+                    />
                   </li>
                 ))}
               </ul>

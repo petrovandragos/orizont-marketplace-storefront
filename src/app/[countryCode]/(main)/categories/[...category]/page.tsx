@@ -15,6 +15,7 @@ type Props = {
     minPrice?: string
     maxPrice?: string
     brands?: string
+    colors?: string
     inStock?: string
   }>
 }
@@ -85,7 +86,7 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
 export default async function CategoryPage(props: Props) {
   const searchParams = await props.searchParams
   const params = await props.params
-  const { sortBy, page, minPrice, maxPrice, brands, inStock } = searchParams
+  const { sortBy, page, minPrice, maxPrice, brands, colors, inStock } = searchParams
 
   const productCategory = await getCategoryByHandle(params.category)
 
@@ -102,6 +103,7 @@ export default async function CategoryPage(props: Props) {
       minPrice={minPrice}
       maxPrice={maxPrice}
       brands={brands}
+      colors={colors}
       inStock={inStock}
     />
   )
