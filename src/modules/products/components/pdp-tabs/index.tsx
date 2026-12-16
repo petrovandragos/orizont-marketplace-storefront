@@ -2,13 +2,12 @@
 
 import { useState } from "react"
 import { HttpTypes } from "@medusajs/types"
+import { mergeGuides, mergeSpecRows, type GuideLink, type SpecRow } from "@lib/util/pdp-metadata"
 
 type PdpTabsProps = {
   product: HttpTypes.StoreProduct
   selectedVariant?: HttpTypes.StoreProductVariant
 }
-
-type Guide = { name: string; url: string }
 
 const HIDDEN_META_KEYS = new Set([
   "brand",
@@ -18,6 +17,8 @@ const HIDDEN_META_KEYS = new Set([
   "_score",
   "guides",
   "images",
+  "specificatii",
+  "linkuri",
 ])
 
 const BASE_TABS = ["Descriere", "Specificații tehnice", "Livrare"] as const
@@ -25,42 +26,22 @@ const GUIDES_TAB = "Ghiduri și informații utile" as const
 type Tab = typeof BASE_TABS[number] | typeof GUIDES_TAB | ""
 
 const PdpTabs = ({ product, selectedVariant }: PdpTabsProps) => {
-  const productGuides: Guide[] = Array.isArray((product.metadata as any)?.guides)
-    ? ((product.metadata as any).guides as Guide[])
-    : []
-
-  const variantGuides: Guide[] = Array.isArray((selectedVariant?.metadata as any)?.guides)
-    ? ((selectedVariant!.metadata as any).guides as Guide[])
-    : []
-
-  // A variant document with the same name replaces the product-level one for this variant.
-  const variantNames = new Set(variantGuides.map((g) => g.name))
-  const guides: Guide[] = [
-    ...productGuides.filter((g) => !variantNames.has(g.name)),
-    ...variantGuides,
-  ]
+  const guides = mergeGuides(
+    product.metadata as Record<string, unknown> | null,
+    selectedVariant?.metadata as Record<string, unknown> | null
+  )
 
   const tabs: Tab[] = guides.length > 0 ? [...BASE_TABS, GUIDES_TAB] : [...BASE_TABS]
 
   const [activeTab, setActiveTab] = useState<Tab>("Descriere")
 
-  const isBlank = (v: unknown) => typeof v === "string" && v.trim() === ""
-
-  const productSpecEntries = Object.entries(product.metadata ?? {}).filter(
-    ([k, v]) => !HIDDEN_META_KEYS.has(k) && !isBlank(v)
+  // Variant keys replace product keys. Pasted `specificatii` lines fill in
+  // the rest; an individual key with the same label wins over the paste.
+  const specRows = mergeSpecRows(
+    product.metadata as Record<string, unknown> | null,
+    selectedVariant?.metadata as Record<string, unknown> | null,
+    HIDDEN_META_KEYS
   )
-
-  const variantSpecEntries = Object.entries(selectedVariant?.metadata ?? {}).filter(
-    ([k, v]) => !HIDDEN_META_KEYS.has(k) && !isBlank(v)
-  )
-
-  // A variant spec with the same key replaces the product-level one for this variant;
-  // keys not set on the variant keep falling back to the product-level value.
-  const variantSpecKeys = new Set(variantSpecEntries.map(([k]) => k))
-  const specEntries: [string, unknown][] = [
-    ...productSpecEntries.filter(([k]) => !variantSpecKeys.has(k)),
-    ...variantSpecEntries,
-  ]
 
   return (
     <div>
@@ -92,14 +73,14 @@ const PdpTabs = ({ product, selectedVariant }: PdpTabsProps) => {
             open={activeTab === tab}
             onToggle={() => setActiveTab(activeTab === tab ? "" : tab)}
           >
-            <TabContent tab={tab} product={product} specEntries={specEntries} guides={guides} />
+            <TabContent tab={tab} product={product} specRows={specRows} guides={guides} />
           </MobileSection>
         ))}
       </div>
 
       {/* ── Desktop: tab content ── */}
       <div className="hidden sm:block pt-8 max-w-[860px]">
-        <TabContent tab={activeTab} product={product} specEntries={specEntries} guides={guides} />
+        <TabContent tab={activeTab} product={product} specRows={specRows} guides={guides} />
       </div>
     </div>
   )
@@ -145,13 +126,13 @@ function MobileSection({
 function TabContent({
   tab,
   product,
-  specEntries,
+  specRows,
   guides,
 }: {
   tab: Tab
   product: HttpTypes.StoreProduct
-  specEntries: [string, unknown][]
-  guides: Guide[]
+  specRows: SpecRow[]
+  guides: GuideLink[]
 }) {
   if (tab === "Descriere") {
     return (
@@ -166,21 +147,29 @@ function TabContent({
   }
 
   if (tab === "Specificații tehnice") {
-    if (specEntries.length === 0) {
+    if (specRows.length === 0) {
       return <p className="text-sm text-gray-400 italic">Specificații tehnice indisponibile.</p>
     }
 
     return (
       <table className="w-full text-[15px] border-collapse">
         <tbody>
-          {specEntries.map(([key, value]) => (
-            <tr key={key} className="border-b border-[#D2D2D7]/60 last:border-0">
-              <td className="py-3 pr-4 text-[#6E6E73] w-2/5 sm:w-1/3 first-letter:uppercase">
-                {key.replace(/_/g, " ")}
-              </td>
-              <td className="py-3 text-[#1D1D1F]">{String(value ?? "—")}</td>
-            </tr>
-          ))}
+          {specRows.map((row, index) =>
+            row.label ? (
+              <tr key={`${row.label}-${index}`} className="border-b border-[#D2D2D7]/60 last:border-0">
+                <td className="py-3 pr-4 text-[#6E6E73] w-2/5 sm:w-1/3 first-letter:uppercase">
+                  {row.label}
+                </td>
+                <td className="py-3 text-[#1D1D1F]">{row.value || "—"}</td>
+              </tr>
+            ) : (
+              <tr key={`note-${index}`} className="border-b border-[#D2D2D7]/60 last:border-0">
+                <td colSpan={2} className="py-3 text-[#1D1D1F]">
+                  {row.value}
+                </td>
+              </tr>
+            )
+          )}
         </tbody>
       </table>
     )
